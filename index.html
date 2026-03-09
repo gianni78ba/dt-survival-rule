@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The dt Survival Rule — Which Taylor Terms Survive?</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  :root {
+    --bg: #fafaf7;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --border: #e0ddd6;
+    --survive: #2563eb;
+    --vanish: #94a3b8;
+    --ito: #dc2626;
+    --reference: #f59e0b;
+    --hedged: #8b5cf6;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Source Serif 4', Georgia, serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 1.5rem 1.25rem;
+    max-width: 1060px;
+    margin: 0 auto;
+  }
+
+  h1 { font-size: 1.4rem; font-weight: 700; margin-bottom: 0.2rem; letter-spacing: -0.01em; }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.92rem;
+    margin-bottom: 1.5rem;
+    font-style: italic;
+  }
+
+  /* ── Equation display ── */
+  .equation-section {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem 1rem;
+    margin-bottom: 1.25rem;
+    overflow-x: auto;
+  }
+
+  .eq-stage-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 0.6rem;
+  }
+
+  .equation-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    line-height: 1.3;
+  }
+
+  .eq-piece {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.35rem 0.5rem;
+    border-radius: 5px;
+    border: 2px solid transparent;
+    transition: all 0.4s;
+    min-width: 0;
+    position: relative;
+    overflow: hidden; /* keep diagonal inside the box */
+  }
+
+  .eq-piece.survive-border { border-color: var(--survive); background: rgba(37,99,235,0.04); }
+  .eq-piece.ito-border     { border-color: var(--ito);     background: rgba(220,38,38,0.04); }
+  .eq-piece.vanish-border  { border-color: var(--vanish);  background: rgba(148,163,184,0.06); }
+  .eq-piece.hedged-border  { border-color: var(--hedged);  background: rgba(139,92,246,0.04); }
+  .eq-piece.dimmed         { opacity: 0.45; }
+
+  .eq-term { font-size: 0.82rem; font-weight: 500; white-space: nowrap; }
+
+  .eq-dt-power {
+    font-size: 0.65rem;
+    font-weight: 600;
+    margin-top: 3px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .eq-dt-power.survive { background: rgba(37,99,235,0.1); color: var(--survive); }
+  .eq-dt-power.ito     { background: rgba(220,38,38,0.1); color: var(--ito); }
+  .eq-dt-power.vanish  { background: rgba(148,163,184,0.15); color: #64748b; }
+  .eq-dt-power.hedged  { background: rgba(139,92,246,0.1); color: var(--hedged); }
+
+  .eq-label {
+    font-family: 'Source Serif 4', serif;
+    font-size: 0.66rem;
+    color: var(--muted);
+    font-style: italic;
+    margin-top: 2px;
+  }
+
+  .eq-operator {
+    font-size: 1rem;
+    font-weight: 400;
+    padding-top: 0.3rem;
+    color: var(--muted);
+    transition: opacity 0.4s;
+  }
+
+  .eq-operator.dimmed { opacity: 0.45; }
+
+  .eq-note {
+    text-align: center;
+    font-family: 'Source Serif 4', serif;
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+    font-style: italic;
+  }
+
+  /* ── Diagonal strikethrough ── */
+  /* Base: invisible full-overlay placeholder */
+  .eq-strikethrough {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: none;
+    pointer-events: none;
+    border-radius: 3px;
+  }
+
+  /* Vanish: grey diagonal (top-left → bottom-right) */
+  .eq-piece.dimmed .eq-strikethrough {
+    display: block;
+    background: linear-gradient(
+      to bottom right,
+      transparent calc(50% - 1.5px),
+      var(--vanish)  calc(50% - 1.5px),
+      var(--vanish)  calc(50% + 1.5px),
+      transparent    calc(50% + 1.5px)
+    );
+  }
+
+  /* Hedged: purple diagonal */
+  .eq-piece.hedged-dim {
+    opacity: 0.45;
+  }
+
+  .eq-piece.hedged-dim .eq-strikethrough {
+    display: block;
+    background: linear-gradient(
+      to bottom right,
+      transparent   calc(50% - 1.5px),
+      var(--hedged)  calc(50% - 1.5px),
+      var(--hedged)  calc(50% + 1.5px),
+      transparent    calc(50% + 1.5px)
+    );
+  }
+
+  /* ── Rule box ── */
+  .rule-box {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    text-align: center;
+  }
+
+  .rule-text { font-size: 0.95rem; font-weight: 600; }
+
+  .rule-text .keyword {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.88rem;
+  }
+
+  /* ── Tabs ── */
+  .tab-row {
+    display: flex;
+    gap: 0;
+    margin-bottom: 0;
+  }
+
+  .tab-btn {
+    font-family: 'Source Serif 4', serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 0.6rem 1.2rem;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    background: #f5f4f0;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 8px 8px 0 0;
+    transition: all 0.2s;
+  }
+
+  .tab-btn.active {
+    background: white;
+    color: var(--text);
+    border-bottom: 1px solid white;
+    margin-bottom: -1px;
+    z-index: 1;
+    position: relative;
+  }
+
+  .tab-btn:hover:not(.active) {
+    background: #edece8;
+  }
+
+  /* ── Slider ── */
+  .slider-section {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .slider-row { display: flex; align-items: center; gap: 1rem; }
+
+  .slider-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
+    min-width: 40px;
+  }
+
+  .slider-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.05rem;
+    font-weight: 600;
+    min-width: 70px;
+    text-align: right;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--survive);
+    cursor: pointer;
+    border: 2px solid white;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  }
+
+  /* ── Chart panel ── */
+  .chart-panel {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 0 8px 8px 8px;
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .panel-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+  }
+
+  .legend {
+    display: flex;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+    font-size: 0.72rem;
+  }
+
+  .legend-item { display: flex; align-items: center; gap: 0.35rem; }
+  .legend-dot { width: 9px; height: 9px; border-radius: 2px; }
+
+  /* ── Bar chart ── */
+  .bar-group { margin-bottom: 0.85rem; }
+  .bar-group:last-child { margin-bottom: 0; }
+
+  .bar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.2rem;
+    gap: 0.5rem;
+  }
+
+  .bar-left {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .bar-term {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bar-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 1px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .bar-tag.survive   { background: rgba(37,99,235,0.1);   color: var(--survive); }
+  .bar-tag.vanish    { background: rgba(148,163,184,0.15); color: #64748b; }
+  .bar-tag.ito       { background: rgba(220,38,38,0.1);   color: var(--ito); }
+  .bar-tag.reference { background: rgba(245,158,11,0.1);  color: var(--reference); }
+  .bar-tag.hedged    { background: rgba(139,92,246,0.1);  color: var(--hedged); }
+
+  .bar-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .bar-track {
+    height: 24px;
+    background: #f1f0ec;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.15s ease-out, opacity 0.3s;
+  }
+
+  .bar-fill.survive   { background: var(--survive); }
+  .bar-fill.vanish    { background: #7b8ea3; }
+  .bar-fill.ito       { background: var(--ito); }
+  .bar-fill.reference { background: var(--reference); }
+  .bar-fill.hedged    { background: var(--hedged); opacity: 0.3; }
+
+  .bar-sub {
+    font-size: 0.66rem;
+    color: var(--muted);
+    font-style: italic;
+    margin-top: 1px;
+  }
+
+  .bar-group.dimmed { opacity: 0.5; }
+
+  /* ── Insight box ── */
+  .insight-box {
+    background: white;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--survive);
+    border-radius: 0 8px 8px 0;
+    padding: 0.85rem 1.1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .insight-box.alert { border-left-color: var(--ito); }
+
+  .insight-text { font-size: 0.88rem; line-height: 1.5; }
+  .insight-text strong { font-weight: 600; }
+
+  /* ── Table ── */
+  .table-section {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    overflow-x: auto;
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  th {
+    text-align: left;
+    font-weight: 600;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 2px solid var(--border);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid #f0efeb;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.73rem;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr.dimmed-row { opacity: 0.5; }
+
+  td.survive-cell { color: var(--survive); font-weight: 600; }
+  td.vanish-cell  { color: var(--vanish); }
+  td.ito-cell     { color: var(--ito); font-weight: 600; }
+  td.hedged-cell  { color: var(--hedged); }
+
+  .verdict { font-family: 'Source Serif 4', serif; font-weight: 600; font-size: 0.73rem; }
+  .verdict.survive { color: var(--survive); }
+  .verdict.vanish  { color: #94a3b8; }
+  .verdict.ito     { color: var(--ito); }
+  .verdict.hedged  { color: var(--hedged); }
+
+  .chain-cell { font-size: 0.65rem; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<h1>The dt Survival Rule</h1>
+<p class="subtitle">Every term in the Taylor expansion carries a hidden power of dt. Drag dt toward zero and watch which terms survive — then see what happens after hedging.</p>
+
+<div class="rule-box">
+  <div class="rule-text">
+    Survival rule: a term proportional to <span class="keyword">dt</span> (or larger) stays. A term that shrinks faster than <span class="keyword">dt</span> vanishes.
+  </div>
+</div>
+
+<!-- Equation with dt annotations -->
+<div class="equation-section" id="equationSection">
+  <div class="equation-row" id="equationRow">
+    <span class="eq-operator" style="padding-top:0.5rem;">dV &approx;</span>
+
+    <div class="eq-piece survive-border" id="eq-Vt">
+      <span class="eq-term">∂V/∂t · dt</span>
+      <span class="eq-dt-power survive">dt¹</span>
+      <span class="eq-label">time decay</span>
+      <div class="eq-strikethrough"></div>
+    </div>
+
+    <span class="eq-operator" id="op1">+</span>
+
+    <div class="eq-piece hedged-border" id="eq-VS">
+      <span class="eq-term">∂V/∂S · dS</span>
+      <span class="eq-dt-power hedged">dt<sup>1/2</sup></span>
+      <span class="eq-label">delta × move</span>
+      <div class="eq-strikethrough"></div>
+    </div>
+
+    <span class="eq-operator" id="op2">+</span>
+
+    <div class="eq-piece vanish-border" id="eq-Vtt">
+      <span class="eq-term">½ ∂²V/∂t² · (dt)²</span>
+      <span class="eq-dt-power vanish">dt²</span>
+      <div class="eq-strikethrough"></div>
+    </div>
+
+    <span class="eq-operator" id="op3">+</span>
+
+    <div class="eq-piece vanish-border" id="eq-VSt">
+      <span class="eq-term">∂²V/∂S∂t · (dS)(dt)</span>
+      <span class="eq-dt-power vanish">dt<sup>3/2</sup></span>
+      <div class="eq-strikethrough"></div>
+    </div>
+
+    <span class="eq-operator" id="op4">+</span>
+
+    <div class="eq-piece ito-border" id="eq-VSS">
+      <span class="eq-term">½ ∂²V/∂S² · (dS)²</span>
+      <span class="eq-dt-power ito">dt¹</span>
+      <span class="eq-label">Itô correction</span>
+      <div class="eq-strikethrough"></div>
+    </div>
+  </div>
+  <div class="eq-note" id="eqNote">
+    Each term = a sensitivity (∂) × a movement (d). The movement carries a power of dt — shown below each term.
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="tab-row">
+  <button class="tab-btn active" id="tabBefore" onclick="setView('before')">Before hedging (3 survive)</button>
+  <button class="tab-btn" id="tabAfter" onclick="setView('after')">After hedging (2 remain)</button>
+</div>
+
+<!-- Chart -->
+<div class="chart-panel">
+  <div class="panel-title">Magnitude of each term</div>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--reference)"></div> dt (reference)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--survive)"></div> Survives</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--ito)"></div> Itô term</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--hedged)"></div> Hedged away (Δ = ∂V/∂S)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--vanish)"></div> Vanishes (dt power > 1)</div>
+  </div>
+  <div id="barChart"></div>
+</div>
+
+<!-- Slider -->
+<div class="slider-section">
+  <div class="slider-row">
+    <span class="slider-label">dt =</span>
+    <input type="range" id="dtSlider" min="0.5" max="200" value="100" step="0.5">
+    <span class="slider-value" id="dtDisplay">1.000</span>
+  </div>
+</div>
+
+<!-- Insight -->
+<div id="insightBox" class="insight-box">
+  <div class="insight-text" id="insightText"></div>
+</div>
+
+<!-- Table -->
+<div class="table-section">
+  <div class="panel-title" style="margin-bottom:0.6rem;">Term-by-term breakdown</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Taylor term</th>
+        <th>Why this dt power?</th>
+        <th>Scales as</th>
+        <th>Value</th>
+        <th id="verdictHeader">Verdict</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<script>
+const slider      = document.getElementById('dtSlider');
+const dtDisplay   = document.getElementById('dtDisplay');
+const barChart    = document.getElementById('barChart');
+const insightText = document.getElementById('insightText');
+const insightBox  = document.getElementById('insightBox');
+const tableBody   = document.getElementById('tableBody');
+
+let currentView = 'before';
+
+function setView(view) {
+  currentView = view;
+  document.getElementById('tabBefore').className = 'tab-btn' + (view === 'before' ? ' active' : '');
+  document.getElementById('tabAfter').className  = 'tab-btn' + (view === 'after'  ? ' active' : '');
+  updateEquation();
+  update();
+}
+
+function updateEquation() {
+  const eqVS  = document.getElementById('eq-VS');
+  const eqVtt = document.getElementById('eq-Vtt');
+  const eqVSt = document.getElementById('eq-VSt');
+
+  // Vanishing terms are always shown with diagonal strikethrough
+  eqVtt.className = 'eq-piece vanish-border dimmed';
+  eqVSt.className = 'eq-piece vanish-border dimmed';
+  document.getElementById('op2').className = 'eq-operator dimmed';
+  document.getElementById('op3').className = 'eq-operator dimmed';
+
+  if (currentView === 'after') {
+    eqVS.className = 'eq-piece hedged-border hedged-dim';
+    document.getElementById('op1').className = 'eq-operator dimmed';
+    document.getElementById('eqNote').innerHTML =
+      'After hedging with Δ = ∂V/∂S, the dominant dS term is eliminated. Only time decay and the Itô correction remain — both proportional to dt.';
+  } else {
+    eqVS.className = 'eq-piece hedged-border';
+    document.getElementById('op1').className = 'eq-operator';
+    document.getElementById('eqNote').innerHTML =
+      'Each term = a sensitivity (∂) × a movement (d). The movement carries a power of dt — shown below each term.';
+  }
+}
+
+function sliderToDt(val) {
+  const t = val / 200;
+  return 0.001 + (1.0 - 0.001) * t * t;
+}
+
+function fmt(x) {
+  if (x >= 1)      return x.toFixed(3);
+  if (x >= 0.01)   return x.toFixed(4);
+  if (x >= 0.0001) return x.toFixed(6);
+  if (x >= 1e-7)   return x.toExponential(2);
+  return x.toExponential(1);
+}
+
+const terms = [
+  {
+    id: 'Vt_dt',   term: '∂V/∂t · dt',            label: 'time decay',
+    power: 1,   cls: 'survive', chain: 'dt = dt¹',                        powerLabel: 'dt¹',
+    fate: 'survive', fateBefore: 'Survives',        fateAfter: 'Survives → PDE',
+  },
+  {
+    id: 'VS_dS',   term: '∂V/∂S · dS',             label: 'delta × stock move',
+    power: 0.5, cls: 'hedged',  chain: 'dS ~ dW ~ √dt = dt^(1/2)',        powerLabel: 'dt^(1/2)',
+    fate: 'hedged', fateBefore: 'Survives (largest)', fateAfter: 'Hedged away (Δ = ∂V/∂S)',
+  },
+  {
+    id: 'Vtt_dt2', term: '½ ∂²V/∂t² · (dt)²',     label: '',
+    power: 2,   cls: 'vanish',  chain: 'dt × dt = dt²',                   powerLabel: 'dt²',
+    fate: 'vanish', fateBefore: 'Vanishes',         fateAfter: 'Vanishes',
+  },
+  {
+    id: 'VSt_dSdt',term: '∂²V/∂S∂t · (dS)(dt)',   label: '',
+    power: 1.5, cls: 'vanish',  chain: 'dS·dt ~ √dt × dt = dt^(3/2)',     powerLabel: 'dt^(3/2)',
+    fate: 'vanish', fateBefore: 'Vanishes',         fateAfter: 'Vanishes',
+  },
+  {
+    id: 'VSS_dS2', term: '½ ∂²V/∂S² · (dS)²',     label: 'Itô correction',
+    power: 1,   cls: 'ito',     chain: '(dS)² ~ (dW)² = dt¹',             powerLabel: 'dt¹',
+    fate: 'survive', fateBefore: 'Survives (Itô)',  fateAfter: 'Survives → PDE',
+  },
+];
+
+function makeBar(term, sublabel, value, maxVal, cls, tag, displayVal, dimmed) {
+  const pct = maxVal > 0 ? Math.min((value / maxVal) * 100, 100) : 0;
+  const dimClass = dimmed ? ' dimmed' : '';
+  return `
+    <div class="bar-group${dimClass}">
+      <div class="bar-header">
+        <div class="bar-left">
+          <span class="bar-term">${term}</span>
+          ${tag ? `<span class="bar-tag ${cls}">${tag}</span>` : ''}
+        </div>
+        <span class="bar-val">${displayVal}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill ${cls}" style="width:${Math.max(pct, 1.5)}%"></div>
+      </div>
+      ${sublabel ? `<div class="bar-sub">${sublabel}</div>` : ''}
+    </div>`;
+}
+
+function update() {
+  const dt = sliderToDt(parseFloat(slider.value));
+  dtDisplay.textContent = dt.toFixed(3);
+
+  const vals = {};
+  terms.forEach(t => { vals[t.id] = Math.pow(dt, t.power); });
+  const dtRef = dt;
+
+  // ── Bar chart ──
+  const allVals = terms.map(t => vals[t.id]).concat([dtRef]);
+  const absMax  = Math.max(...allVals) * 1.05;
+
+  let html = '';
+  html += makeBar('dt (reference)', '', dtRef, absMax, 'reference', '', fmt(dtRef), false);
+
+  terms.forEach(t => {
+    const v      = vals[t.id];
+    const isAfter = currentView === 'after';
+    let tag = '', dimmed = false, barCls = t.cls;
+
+    if (t.fate === 'vanish') {
+      tag    = dt < 0.9 ? 'VANISHES' : '';
+      dimmed = dt < 0.05;
+    } else if (t.fate === 'hedged') {
+      if (isAfter) {
+        tag    = 'HEDGED AWAY';
+        dimmed = true;
+        barCls = 'hedged';
+      } else {
+        tag    = dt < 0.9 ? 'SURVIVES (LARGEST)' : '';
+        barCls = 'survive';
+      }
+    } else {
+      if (t.cls === 'ito') {
+        tag = dt < 0.9 ? (isAfter ? 'SURVIVES → PDE' : 'SURVIVES (Itô)') : '';
+      } else {
+        tag = dt < 0.9 ? (isAfter ? 'SURVIVES → PDE' : 'SURVIVES') : '';
+      }
+    }
+
+    html += makeBar(t.term, t.powerLabel, v, absMax, barCls, tag, fmt(v), dimmed);
+  });
+
+  barChart.innerHTML = html;
+
+  // ── Insight ──
+  if (currentView === 'after') {
+    if (dt > 0.5) {
+      insightBox.className   = 'insight-box alert';
+      insightText.innerHTML  = `<strong>After hedging:</strong> The delta hedge sets Δ = ∂V/∂S, which cancels the ∂V/∂S·dS term — the largest source of change in V. What remains are the two terms proportional to dt: <span style="color:var(--survive);font-weight:600">time decay</span> (∂V/∂t·dt) and the <span style="color:var(--ito);font-weight:600">Itô correction</span> (½σ²S²·∂²V/∂S²·dt). These two terms — and only these — enter the Black-Scholes equation.`;
+    } else if (dt > 0.01) {
+      insightBox.className   = 'insight-box alert';
+      insightText.innerHTML  = `<strong>dt = ${fmt(dt)}, after hedging:</strong> Only two bars remain visible. The hedged term (purple, struck through) was the dominant source of randomness — but the hedge eliminated it. The vanishing terms are negligible. What's left is deterministic: the portfolio changes by exactly (∂V/∂t + ½σ²S²·∂²V/∂S²)·dt each instant. Setting this equal to r·P·dt gives the Black-Scholes PDE.`;
+    } else {
+      insightBox.className   = 'insight-box alert';
+      insightText.innerHTML  = `<strong>dt = ${fmt(dt)}, after hedging:</strong> The two surviving terms — time decay and the Itô correction — are both proportional to dt. They are the same order of magnitude: the Itô correction (from gamma × (dS)²) is just as important as time decay. This is why ½σ²S²·∂²V/∂S² appears in the Black-Scholes equation alongside ∂V/∂t.`;
+    }
+  } else {
+    if (dt > 0.5) {
+      insightBox.className   = 'insight-box';
+      insightText.innerHTML  = `<strong>dt = ${dt.toFixed(2)}:</strong> At this scale, all terms are comparable. Drag left to shrink dt and watch the separation emerge.`;
+    } else if (dt > 0.1) {
+      insightBox.className   = 'insight-box';
+      insightText.innerHTML  = `<strong>dt = ${dt.toFixed(2)}:</strong> The separation is visible. The <span style="color:var(--vanish);font-weight:600">grey terms</span> (dt² and dt^(3/2)) are shrinking faster than dt. The <span style="color:var(--ito);font-weight:600">Itô term</span> ½∂²V/∂S²·(dS)² stays proportional to dt — because (dS)² contains (dW)² = dt. And ∂V/∂S·dS is actually <em>larger</em> than dt — it scales as √dt. This is the dominant term, and it is exactly what the delta hedge will eliminate.`;
+    } else if (dt > 0.01) {
+      insightBox.className   = 'insight-box alert';
+      insightText.innerHTML  = `<strong>dt = ${fmt(dt)}:</strong> Three terms survive: ∂V/∂S·dS (the largest, scaling as √dt), ∂V/∂t·dt (time decay), and ½∂²V/∂S²·(dS)² (the Itô correction, scaling as dt). The two grey terms have effectively vanished. Switch to the <strong>"After hedging"</strong> tab to see what happens when the dominant term is removed.`;
+    } else {
+      insightBox.className   = 'insight-box alert';
+      insightText.innerHTML  = `<strong>dt = ${fmt(dt)}:</strong> ∂V/∂S·dS dominates everything — it is ${(Math.pow(dt,0.5)/dt).toFixed(0)}× larger than dt. This is the primary driver of option value changes. But it carries all the randomness (dW). The delta hedge eliminates it entirely. What survives — time decay and the Itô correction — are both proportional to dt, deterministic, and equal in importance. Switch to <strong>"After hedging"</strong> to see.`;
+    }
+  }
+
+  // ── Table ──
+  let tHtml = '';
+  terms.forEach(t => {
+    const v      = vals[t.id];
+    const isAfter = currentView === 'after';
+    let cellCls, verdictCls, verdict;
+
+    if (t.fate === 'vanish') {
+      cellCls    = 'vanish-cell';
+      verdictCls = 'vanish';
+      verdict    = 'Vanishes';
+    } else if (t.fate === 'hedged') {
+      if (isAfter) {
+        cellCls    = 'hedged-cell';
+        verdictCls = 'hedged';
+        verdict    = 'Hedged away';
+      } else {
+        cellCls    = 'survive-cell';
+        verdictCls = 'survive';
+        verdict    = 'Survives (largest)';
+      }
+    } else if (t.cls === 'ito') {
+      cellCls    = 'ito-cell';
+      verdictCls = 'ito';
+      verdict    = isAfter ? 'Survives → PDE' : 'Survives (Itô)';
+    } else {
+      cellCls    = 'survive-cell';
+      verdictCls = 'survive';
+      verdict    = isAfter ? 'Survives → PDE' : 'Survives';
+    }
+
+    const rowDim  = (t.fate === 'vanish' && dt < 0.05) || (t.fate === 'hedged' && isAfter);
+    const rowCls  = rowDim ? ' class="dimmed-row"' : '';
+
+    tHtml += `<tr${rowCls}>
+      <td>${t.term}</td>
+      <td class="chain-cell">${t.chain}</td>
+      <td class="${cellCls}">${t.powerLabel}</td>
+      <td class="${cellCls}">${fmt(v)}</td>
+      <td><span class="verdict ${verdictCls}">${verdict}</span></td>
+    </tr>`;
+  });
+  tableBody.innerHTML = tHtml;
+}
+
+slider.addEventListener('input', update);
+updateEquation();
+update();
+</script>
+</body>
+</html>
